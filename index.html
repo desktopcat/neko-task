@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#171622" />
+  <title>Neko Task</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <div class="app-shell">
+    <header class="blob-header">
+      <div class="header-top-row">
+        <span class="header-badge" id="header-subtitle">hello, <span id="header-user-name"></span></span>
+        <button class="icon-circle-btn" id="btn-quick-add" title="Adicionar">+</button>
+      </div>
+
+      <div class="mascot-wallet-area">
+        <div class="mascot-ring">
+          <img
+            id="mascot-img"
+            alt="Mascote"
+            src="avatar.png"
+          />
+        </div>
+
+        <div class="wallet-pill">
+          <img
+            class="ticket-icon"
+            alt="Ticket"
+            src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23F5AF88' stroke='%23171622' stroke-width='1.8'%3E%3Cpath d='M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1a2 2 0 0 0 0 4v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1a2 2 0 0 0 0-4V9z'/%3E%3C/svg%3E"
+          />
+          <span id="wallet-balance">0</span>
+          <small>tickets</small>
+        </div>
+      </div>
+
+      <div class="weekly-goal-card">
+        <div class="goal-text-row">
+          <span>Meta da semana</span>
+          <strong><span id="weekly-earned">0</span> / <span id="weekly-target">100</span></strong>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="weekly-progress-bar" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <svg class="blob-wave" viewBox="0 0 375 44" preserveAspectRatio="none">
+        <path d="M0,0 L375,0 L375,18 C345,38 320,8 285,22 C245,38 220,10 180,26 C140,42 105,12 65,28 C35,40 15,20 0,28 Z" fill="#171622"/>
+      </svg>
+    </header>
+
+    <main class="main-content">
+      <section id="view-tasks" class="view active">
+        <div class="section-header">
+          <h2>Tarefas</h2>
+          <button class="pill-btn peach" id="open-task-modal">+ Nova tarefa</button>
+        </div>
+
+        <div class="filter-pills">
+          <button class="filter-chip active" data-filter="all">Todas</button>
+          <button class="filter-chip" data-filter="pending">Pendentes</button>
+          <button class="filter-chip" data-filter="done">Concluídas</button>
+        </div>
+
+        <div id="tasks-list" class="cards-stack"></div>
+      </section>
+
+      <section id="view-shop" class="view">
+        <div class="section-header">
+          <h2>Loja</h2>
+          <button class="pill-btn peach" id="open-shop-modal">+ Novo item</button>
+        </div>
+        <p class="helper-text">Troque seus tickets acumulados por recompensas!</p>
+        <div id="shop-list" class="shop-grid"></div>
+      </section>
+
+      <section id="view-history" class="view">
+        <div class="section-header">
+          <h2>Histórico</h2>
+          <button class="pill-btn outline small" id="clear-history-btn">Limpar tudo</button>
+        </div>
+        <div id="history-list" class="cards-stack"></div>
+      </section>
+
+      <section id="view-settings" class="view">
+        <div class="section-header">
+          <h2>Ajustes</h2>
+        </div>
+
+        <div class="settings-card">
+          <h3>Meta semanal</h3>
+          <p class="helper-text">Defina quantos tickets quer juntar na semana.</p>
+          <div class="inline-form">
+            <input type="number" id="input-weekly-target" min="1" placeholder="Ex: 100" />
+            <button class="pill-btn dark" id="save-target-btn">Salvar</button>
+          </div>
+          <button class="pill-btn outline full-width" id="reset-week-btn" style="margin-top: 10px;">
+            Iniciar nova semana (zerar barra)
+          </button>
+        </div>
+
+        <div class="settings-card">
+          <h3>Avatar</h3>
+          <p class="helper-text">Tamanho máximo permitido: <strong id="avatar-max-size-label">1 MB</strong> (PNG, JPG ou WEBP).</p>
+          <div class="backup-actions">
+            <label class="pill-btn peach file-label">
+              Escolher avatar
+              <input type="file" id="import-avatar-input" accept="image/*" hidden />
+            </label>
+            <button class="pill-btn outline" id="reset-avatar-btn">Restaurar padrão</button>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h3>Nome do usuário</h3>
+          <p class="helper-text">Defina o nome a ser exibido no cabeçalho.</p>
+          <div class="inline-form">
+            <input type="text" id="input-user-name" maxlength="24" placeholder="Seu nome" />
+            <button class="pill-btn dark" id="save-user-name-btn">Salvar</button>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h3>Backup dos dados</h3>
+          <p class="helper-text">Seus dados ficam salvos apenas neste aparelho. Exporte um arquivo para guardar por segurança.</p>
+          <div class="backup-actions">
+            <button class="pill-btn peach" id="export-data-btn">Exportar Backup</button>
+            <label class="pill-btn outline file-label">
+              Importar Backup
+              <input type="file" id="import-data-input" accept=".json" hidden />
+            </label>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-target="view-tasks">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <span>Tarefas</span>
+      </button>
+      <button class="nav-item" data-target="view-shop">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        <span>Loja</span>
+      </button>
+      <button class="nav-item" data-target="view-history">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span>Histórico</span>
+      </button>
+      <button class="nav-item" data-target="view-settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Ajustes</span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="modal-backdrop" id="task-modal">
+    <div class="modal-box">
+      <h3 id="task-modal-title">Nova tarefa</h3>
+      <input type="hidden" id="task-id" />
+      <label class="field-label">Nome da tarefa</label>
+      <input type="text" id="task-title" placeholder="Ex: Escrever 2 páginas do TCC" />
+      <label class="field-label">Valor em Tickets (obrigatório)</label>
+      <input type="number" id="task-points" min="1" placeholder="Ex: 15" />
+      <label class="checkbox-row">
+        <input type="checkbox" id="task-repeatable" checked />
+        <span>Tarefa recorrente (pode fazer várias vezes)</span>
+      </label>
+      <div class="modal-actions">
+        <button class="pill-btn outline" id="close-task-modal">Cancelar</button>
+        <button class="pill-btn peach" id="save-task-btn">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="shop-modal">
+    <div class="modal-box">
+      <h3 id="shop-modal-title">Novo item na loja</h3>
+      <input type="hidden" id="shop-id" />
+      <label class="field-label">Nome da recompensa</label>
+      <input type="text" id="shop-title" placeholder="Ex: 1h jogando sem culpa / Café especial" />
+      <label class="field-label">Preço em tickets</label>
+      <input type="number" id="shop-price" min="1" placeholder="Ex: 40" />
+      <div class="modal-actions">
+        <button class="pill-btn outline" id="close-shop-modal">Cancelar</button>
+        <button class="pill-btn peach" id="save-shop-btn">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="confirm-modal" style="z-index: 80;">
+    <div class="modal-box">
+      <h3 id="confirm-title">Confirmar</h3>
+      <p class="helper-text" id="confirm-message" style="margin-bottom: 0;"></p>
+      <div class="modal-actions">
+        <button class="pill-btn outline" id="confirm-no-btn">Não</button>
+        <button class="pill-btn peach" id="confirm-yes-btn">Sim</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

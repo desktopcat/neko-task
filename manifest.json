@@ -1,0 +1,16 @@
+{
+  "name": "Neko Task",
+  "short_name": "Neko Task",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#171622",
+  "theme_color": "#171622",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "neko.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
