@@ -606,7 +606,7 @@ function renderTasks() {
   const filtered = state.tasks.filter(t => {
     if (currentFilter === 'pending') return !t.done;
     if (currentFilter === 'done') return t.done;
-    return true;
+    return !t.done;
   });
 
   if (filtered.length === 0) {
@@ -618,6 +618,14 @@ function renderTasks() {
     const isReordering = reorderingState.type === 'task' && reorderingState.id === task.id;
     const card = document.createElement('div');
     card.className = 'task-card' + (task.done ? ' is-done' : '') + (isReordering ? ' is-reordering' : '');
+
+    const completeBtnLabel = task.repeatable
+      ? '+ Pronto'
+      : (task.done ? '↩ Reabrir' : 'Pronto');
+
+    const completeHandler = (!task.repeatable && task.done)
+      ? `reopenTask('${task.id}')`
+      : `completeTask('${task.id}')`;
 
     card.innerHTML = `
       <div class="task-info">
@@ -632,8 +640,8 @@ function renderTasks() {
         <button type="button" class="reorder-btn" title="Descer" onclick="moveCard('task', '${task.id}', 'down')">↓</button>
       </div>
       <div class="task-actions">
-        <button class="mini-btn complete" onclick="completeTask('${task.id}')">
-          ${task.repeatable ? '+ Pronto' : (task.done ? 'Feito' : 'Pronto')}
+        <button class="mini-btn complete" onclick="${completeHandler}">
+          ${completeBtnLabel}
         </button>
         <button class="mini-btn" title="Editar" onclick="editTask('${task.id}')">✎</button>
         <button class="mini-btn" title="Apagar" onclick="deleteTask('${task.id}')">✕</button>
@@ -769,6 +777,7 @@ function renderHistory() {
     const card = document.createElement('div');
     card.className = 'history-card';
     const isPlus = entry.type === 'earn';
+    const canRevertTask = isPlus && entry.kind === 'task';
 
     card.innerHTML = `
       <div>
@@ -779,6 +788,10 @@ function renderHistory() {
         <div class="history-amount ${isPlus ? 'plus' : 'minus'}">
           ${isPlus ? '+' : '-'}${entry.amount}
         </div>
+        ${canRevertTask
+          ? `<button class="mini-btn" style="width:28px;height:28px;font-size:0.82rem;" title="Reverter conclusão" onclick="revertHistoryTask('${entry.id}')">↩</button>`
+          : ''
+        }
         <button class="mini-btn" style="width:28px;height:28px;font-size:0.75rem;" title="Apagar registro" onclick="deleteHistoryItem('${entry.id}')">✕</button>
       </div>
     `;
@@ -803,6 +816,8 @@ window.completeTask = function(id) {
   state.history.unshift({
     id: 'h_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
     type: 'earn',
+    kind: 'task',
+    taskId: task.id,
     title: task.title,
     amount: task.points,
     date: formatDate()
@@ -810,6 +825,52 @@ window.completeTask = function(id) {
 
   saveState();
   showToast(`+${task.points} tickets na carteira!`);
+};
+
+window.reopenTask = async function(id) {
+  const task = state.tasks.find(t => t.id === id);
+  if (!task || !task.done) return;
+
+  const ok = await askConfirm(`Reabrir "${task.title}" e estornar ${task.points} tickets?`, 'Reabrir tarefa');
+  if (!ok) return;
+
+  task.done = false;
+  state.balance = Math.max(0, state.balance - task.points);
+  state.weeklyEarned = Math.max(0, state.weeklyEarned - task.points);
+
+  const histIdx = state.history.findIndex(h => h.type === 'earn' && h.kind === 'task' && h.taskId === id);
+  if (histIdx >= 0) {
+    state.history.splice(histIdx, 1);
+  }
+
+  saveState();
+  showToast(`Tarefa reaberta (-${task.points} tickets)`);
+};
+
+window.revertHistoryTask = async function(historyId) {
+  const idx = state.history.findIndex(h => h.id === historyId && h.type === 'earn');
+  if (idx < 0) return;
+
+  const entry = state.history[idx];
+  const ok = await askConfirm(
+    `Reverter "${entry.title}" e remover +${entry.amount} tickets?`,
+    'Reverter tarefa'
+  );
+  if (!ok) return;
+
+  state.balance = Math.max(0, state.balance - entry.amount);
+  state.weeklyEarned = Math.max(0, state.weeklyEarned - entry.amount);
+
+  if (entry.taskId) {
+    const task = state.tasks.find(t => t.id === entry.taskId);
+    if (task && !task.repeatable) {
+      task.done = false;
+    }
+  }
+
+  state.history.splice(idx, 1);
+  saveState();
+  showToast(`Conclusão revertida (-${entry.amount} tickets)`);
 };
 
 window.editTask = function(id) {
@@ -847,6 +908,7 @@ window.redeemItem = async function(id) {
   state.history.unshift({
     id: 'h_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
     type: 'spend',
+    kind: 'shop',
     title: 'Resgate: ' + item.title,
     amount: item.price,
     date: formatDate()
