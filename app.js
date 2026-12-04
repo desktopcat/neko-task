@@ -3,6 +3,7 @@ const LEGACY_STORAGE_KEY = 'evie_tickets_app_v1';
 const DEFAULT_AVATAR = 'avatar.png';
 const DEFAULT_USER_NAME = 'Neko';
 const MAX_AVATAR_BYTES = 1 * 1024 * 1024; // 1 MB
+const LONG_PRESS_MS = 450;
 
 const TICKET_ICON_SVG = `<svg class="ticket-icon inline-ticket-icon" viewBox="0 0 24 24" fill="#F5AF88" stroke="#171622" stroke-width="1.8" aria-hidden="true"><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1a2 2 0 0 0 0 4v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1a2 2 0 0 0 0-4V9z"/></svg>`;
 
@@ -12,6 +13,10 @@ const defaultState = {
   balance: 0,
   weeklyEarned: 0,
   weeklyTarget: 100,
+  weekStartDay: 1, // 1 = segunda-feira, 0 = domingo
+  activeWeekKey: '',
+  activeWeekGoal: 100,
+  weeklyHistory: [],
   tasks: [
     { id: 't1', title: 'Organizar espaço', points: 10, repeatable: true, done: false },
     { id: 't2', title: 'Avançar no projeto criativo', points: 25, repeatable: true, done: false }
@@ -25,42 +30,118 @@ const defaultState = {
 
 let state = loadState();
 let currentFilter = 'all';
+let reorderingState = { type: null, id: null };
 
 function cloneDefaultState() {
   return JSON.parse(JSON.stringify(defaultState));
 }
 
+function getCycleStartDate(date = new Date(), weekStartDay = 1) {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const startDay = Number.isInteger(weekStartDay) && weekStartDay >= 0 && weekStartDay <= 6 ? weekStartDay : 1;
+  const diff = (d.getDay() - startDay + 7) % 7;
+  d.setDate(d.getDate() - diff);
+  return d;
+}
+
+function formatWeekKey(cycleStartDate) {
+  const y = cycleStartDate.getFullYear();
+  const m = String(cycleStartDate.getMonth() + 1).padStart(2, '0');
+  const day = String(cycleStartDate.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function syncWeeklyCycle(targetState) {
+  const startDay = Number.isInteger(Number(targetState.weekStartDay))
+    ? Number(targetState.weekStartDay)
+    : 1;
+  targetState.weekStartDay = startDay;
+
+  if (!Array.isArray(targetState.weeklyHistory)) {
+    targetState.weeklyHistory = [];
+  }
+
+  const currentStart = getCycleStartDate(new Date(), startDay);
+  const currentKey = formatWeekKey(currentStart);
+
+  if (!targetState.activeWeekKey) {
+    targetState.activeWeekKey = currentKey;
+    targetState.activeWeekGoal = targetState.weeklyTarget;
+    return false;
+  }
+
+  if (targetState.activeWeekKey !== currentKey) {
+    const existingIdx = targetState.weeklyHistory.findIndex(w => w.key === targetState.activeWeekKey);
+    const closedEntry = {
+      key: targetState.activeWeekKey,
+      earned: Number(targetState.weeklyEarned) || 0,
+      goal: Number(targetState.activeWeekGoal) || Number(targetState.weeklyTarget) || 100
+    };
+
+    if (existingIdx >= 0) {
+      targetState.weeklyHistory[existingIdx] = closedEntry;
+    } else {
+      targetState.weeklyHistory.push(closedEntry);
+    }
+
+    targetState.activeWeekKey = currentKey;
+    targetState.weeklyEarned = 0;
+    targetState.activeWeekGoal = targetState.weeklyTarget;
+    return true;
+  }
+
+  targetState.activeWeekGoal = targetState.weeklyTarget;
+  return false;
+}
+
 function loadState() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (!saved) return cloneDefaultState();
+    if (!saved) {
+      const fresh = cloneDefaultState();
+      syncWeeklyCycle(fresh);
+      return fresh;
+    }
 
     const parsed = JSON.parse(saved);
-    if (!parsed || typeof parsed !== 'object') return cloneDefaultState();
+    if (!parsed || typeof parsed !== 'object') {
+      const fresh = cloneDefaultState();
+      syncWeeklyCycle(fresh);
+      return fresh;
+    }
 
     const merged = {
       ...cloneDefaultState(),
       ...parsed,
       tasks: Array.isArray(parsed.tasks) ? parsed.tasks : cloneDefaultState().tasks,
       shop: Array.isArray(parsed.shop) ? parsed.shop : cloneDefaultState().shop,
-      history: Array.isArray(parsed.history) ? parsed.history : []
+      history: Array.isArray(parsed.history) ? parsed.history : [],
+      weeklyHistory: Array.isArray(parsed.weeklyHistory) ? parsed.weeklyHistory : []
     };
 
     merged.balance = Number.isFinite(Number(merged.balance)) ? Number(merged.balance) : 0;
     merged.weeklyEarned = Number.isFinite(Number(merged.weeklyEarned)) ? Number(merged.weeklyEarned) : 0;
     merged.weeklyTarget = Number(merged.weeklyTarget) > 0 ? Number(merged.weeklyTarget) : 100;
+    merged.weekStartDay = Number.isInteger(Number(merged.weekStartDay)) && Number(merged.weekStartDay) >= 0 && Number(merged.weekStartDay) <= 6
+      ? Number(merged.weekStartDay)
+      : 1;
+    merged.activeWeekGoal = Number(merged.activeWeekGoal) > 0 ? Number(merged.activeWeekGoal) : merged.weeklyTarget;
 
     if (!merged.userName || !String(merged.userName).trim()) {
       merged.userName = DEFAULT_USER_NAME;
     }
 
+    syncWeeklyCycle(merged);
     return merged;
   } catch (e) {
-    return cloneDefaultState();
+    const fresh = cloneDefaultState();
+    syncWeeklyCycle(fresh);
+    return fresh;
   }
 }
 
 function saveState() {
+  syncWeeklyCycle(state);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (e) {
@@ -116,9 +197,26 @@ function formatDate() {
     ' às ' + now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 
+function clearReorderMode() {
+  if (reorderingState.type || reorderingState.id) {
+    reorderingState = { type: null, id: null };
+    renderTasks();
+    renderShop();
+  }
+}
+
 function bindEvents() {
+  document.addEventListener('pointerdown', (e) => {
+    if (!reorderingState.id) return;
+    if (e.target.closest('.task-card.is-reordering') || e.target.closest('.shop-card.is-reordering')) {
+      return;
+    }
+    clearReorderMode();
+  });
+
   document.querySelectorAll('.nav-item').forEach(btn => {
     btn.addEventListener('click', () => {
+      clearReorderMode();
       const targetId = btn.dataset.target;
       const targetView = document.getElementById(targetId);
       if (!targetView) return;
@@ -127,11 +225,16 @@ function bindEvents() {
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
       btn.classList.add('active');
       targetView.classList.add('active');
+
+      if (targetId === 'view-history') {
+        scrollWeeklyChartToCurrent();
+      }
     });
   });
 
   document.querySelectorAll('.filter-chip').forEach(chip => {
     chip.addEventListener('click', () => {
+      clearReorderMode();
       document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
       chip.classList.add('active');
       currentFilter = chip.dataset.filter;
@@ -327,19 +430,21 @@ function bindEvents() {
         return;
       }
       state.weeklyTarget = val;
+      state.activeWeekGoal = val;
       saveState();
       showToast('Meta semanal atualizada!');
     });
   }
 
-  const resetWeekBtn = document.getElementById('reset-week-btn');
-  if (resetWeekBtn) {
-    resetWeekBtn.addEventListener('click', async () => {
-      const ok = await askConfirm('Zerar o contador da meta semanal? (Seu saldo da carteira continua intacto)', 'Nova semana');
-      if (!ok) return;
-      state.weeklyEarned = 0;
+  const weekStartSelect = document.getElementById('select-week-start-day');
+  if (weekStartSelect) {
+    weekStartSelect.addEventListener('change', (e) => {
+      const nextDay = parseInt(e.target.value, 10);
+      if (!Number.isInteger(nextDay) || nextDay < 0 || nextDay > 6) return;
+      state.weekStartDay = nextDay;
+      state.activeWeekKey = formatWeekKey(getCycleStartDate(new Date(), nextDay));
       saveState();
-      showToast('Nova semana iniciada!');
+      showToast('Dia inicial da semana atualizado!');
     });
   }
 
@@ -370,6 +475,7 @@ function bindEvents() {
           if (!state.userName || !String(state.userName).trim()) {
             state.userName = DEFAULT_USER_NAME;
           }
+          syncWeeklyCycle(state);
           saveState();
           showToast('Backup restaurado com sucesso!');
         } catch (err) {
@@ -381,6 +487,59 @@ function bindEvents() {
     });
   }
 }
+
+function attachLongPress(el, type, id) {
+  let timer = null;
+  let startX = 0;
+  let startY = 0;
+
+  const cancel = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+
+  el.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return;
+    startX = e.clientX;
+    startY = e.clientY;
+    cancel();
+
+    timer = setTimeout(() => {
+      reorderingState = { type, id };
+      if (type === 'task') {
+        renderTasks();
+      } else if (type === 'shop') {
+        renderShop();
+      }
+      showToast('Modo reordenar ativo');
+    }, LONG_PRESS_MS);
+  });
+
+  el.addEventListener('pointermove', (e) => {
+    if (!timer) return;
+    if (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10) {
+      cancel();
+    }
+  });
+
+  el.addEventListener('pointerup', cancel);
+  el.addEventListener('pointercancel', cancel);
+}
+
+window.moveCard = function(type, id, direction) {
+  const list = type === 'task' ? state.tasks : state.shop;
+  const idx = list.findIndex(item => item.id === id);
+  if (idx < 0) return;
+
+  const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+  if (targetIdx < 0 || targetIdx >= list.length) return;
+
+  const [moved] = list.splice(idx, 1);
+  list.splice(targetIdx, 0, moved);
+  saveState();
+};
 
 function renderProfile() {
   const headerNameEl = document.getElementById('header-user-name');
@@ -413,13 +572,19 @@ function renderAll() {
   const earnedEl = document.getElementById('weekly-earned');
   const targetEl = document.getElementById('weekly-target');
   const inputTargetEl = document.getElementById('input-weekly-target');
+  const weekStartSelect = document.getElementById('select-week-start-day');
   const progressEl = document.getElementById('weekly-progress-bar');
 
   if (balanceEl) balanceEl.textContent = state.balance;
   if (earnedEl) earnedEl.textContent = state.weeklyEarned;
   if (targetEl) targetEl.textContent = state.weeklyTarget;
+
   if (inputTargetEl && document.activeElement !== inputTargetEl) {
     inputTargetEl.value = state.weeklyTarget;
+  }
+
+  if (weekStartSelect && document.activeElement !== weekStartSelect) {
+    weekStartSelect.value = String(state.weekStartDay);
   }
 
   if (progressEl) {
@@ -429,6 +594,7 @@ function renderAll() {
 
   renderTasks();
   renderShop();
+  renderWeeklyChart();
   renderHistory();
 }
 
@@ -449,8 +615,9 @@ function renderTasks() {
   }
 
   filtered.forEach(task => {
+    const isReordering = reorderingState.type === 'task' && reorderingState.id === task.id;
     const card = document.createElement('div');
-    card.className = 'task-card' + (task.done ? ' is-done' : '');
+    card.className = 'task-card' + (task.done ? ' is-done' : '') + (isReordering ? ' is-reordering' : '');
 
     card.innerHTML = `
       <div class="task-info">
@@ -460,6 +627,10 @@ function renderTasks() {
           <span>${task.repeatable ? 'Recorrente' : 'Única'}</span>
         </div>
       </div>
+      <div class="reorder-controls">
+        <button type="button" class="reorder-btn" title="Subir" onclick="moveCard('task', '${task.id}', 'up')">↑</button>
+        <button type="button" class="reorder-btn" title="Descer" onclick="moveCard('task', '${task.id}', 'down')">↓</button>
+      </div>
       <div class="task-actions">
         <button class="mini-btn complete" onclick="completeTask('${task.id}')">
           ${task.repeatable ? '+ Pronto' : (task.done ? 'Feito' : 'Pronto')}
@@ -468,6 +639,8 @@ function renderTasks() {
         <button class="mini-btn" title="Apagar" onclick="deleteTask('${task.id}')">✕</button>
       </div>
     `;
+
+    attachLongPress(card, 'task', task.id);
     list.appendChild(card);
   });
 }
@@ -484,13 +657,18 @@ function renderShop() {
 
   state.shop.forEach(item => {
     const canAfford = state.balance >= item.price;
+    const isReordering = reorderingState.type === 'shop' && reorderingState.id === item.id;
     const card = document.createElement('div');
-    card.className = 'shop-card';
+    card.className = 'shop-card' + (isReordering ? ' is-reordering' : '');
 
     card.innerHTML = `
       <div class="shop-row-main">
         <div class="shop-item-title">${escapeHtml(item.title)}</div>
         <div class="shop-row-actions">
+          <div class="reorder-controls">
+            <button type="button" class="reorder-btn" title="Subir" onclick="moveCard('shop', '${item.id}', 'up')">↑</button>
+            <button type="button" class="reorder-btn" title="Descer" onclick="moveCard('shop', '${item.id}', 'down')">↓</button>
+          </div>
           <button class="mini-btn" style="width:26px;height:26px;font-size:0.75rem;" title="Editar" onclick="editShopItem('${item.id}')">✎</button>
           <button class="mini-btn" style="width:26px;height:26px;font-size:0.75rem;" title="Apagar" onclick="deleteShopItem('${item.id}')">✕</button>
         </div>
@@ -502,8 +680,79 @@ function renderShop() {
         </button>
       </div>
     `;
+
+    attachLongPress(card, 'shop', item.id);
     list.appendChild(card);
   });
+}
+
+function scrollWeeklyChartToCurrent() {
+  const scroller = document.getElementById('weekly-chart-scroller');
+  if (scroller) {
+    scroller.scrollLeft = scroller.scrollWidth;
+  }
+}
+
+function renderWeeklyChart() {
+  const barsContainer = document.getElementById('weekly-chart-bars');
+  const summaryEl = document.getElementById('weekly-current-label');
+  if (!barsContainer) return;
+
+  const pastWeeks = (Array.isArray(state.weeklyHistory) ? state.weeklyHistory : [])
+    .filter(w => w.key !== state.activeWeekKey);
+
+  const currentWeek = {
+    key: state.activeWeekKey,
+    earned: Number(state.weeklyEarned) || 0,
+    goal: Number(state.weeklyTarget) || 100,
+    isCurrent: true
+  };
+
+  const weeks = [
+    ...pastWeeks.map(w => ({
+      key: w.key,
+      earned: Number(w.earned) || 0,
+      goal: Number(w.goal) > 0 ? Number(w.goal) : Number(state.weeklyTarget) || 100,
+      isCurrent: false
+    })),
+    currentWeek
+  ];
+
+  const currentIndex = weeks.length; // Week 1, Week 2...
+  if (summaryEl) {
+    summaryEl.textContent = `Week ${currentIndex}: ${currentWeek.earned}/${currentWeek.goal}`;
+  }
+
+  const maxScale = Math.max(
+    1,
+    ...weeks.map(w => Math.max(Number(w.goal) || 0, Number(w.earned) || 0))
+  );
+
+  const maxBarPx = 108;
+  barsContainer.innerHTML = '';
+
+  weeks.forEach((week, idx) => {
+    const goalHeightPx = Math.max(8, Math.round(((Number(week.goal) || 0) / maxScale) * maxBarPx));
+    const earnedRawPx = Math.round(((Number(week.earned) || 0) / maxScale) * maxBarPx);
+    const earnedHeightPx = week.earned > 0 ? Math.max(8, earnedRawPx) : 0;
+    const isExceeded = week.earned > week.goal;
+
+    const col = document.createElement('div');
+    col.className = 'week-bar-column' + (week.isCurrent ? ' is-current' : '');
+
+    col.innerHTML = `
+      <div class="week-bar-value">${week.earned}/${week.goal}${isExceeded ? ' ★' : ''}</div>
+      <div class="week-bar-stage">
+        <div class="week-goal-bar" style="height: ${goalHeightPx}px;"></div>
+        <div class="week-earned-bar ${isExceeded ? 'is-exceeded' : ''}" style="height: ${earnedHeightPx}px;"></div>
+      </div>
+      <div class="week-bar-label">Week ${idx + 1}</div>
+    `;
+
+    barsContainer.appendChild(col);
+  });
+
+  requestAnimationFrame(scrollWeeklyChartToCurrent);
 }
 
 function renderHistory() {

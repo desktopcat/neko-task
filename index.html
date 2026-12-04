@@ -68,7 +68,7 @@
           <button class="filter-chip" data-filter="done">Concluídas</button>
         </div>
 
-        <div id="tasks-list" class="cards-stack"></div>
+        <div id="tasks-list" class="cards-stack" data-reorder-list="tasks"></div>
       </section>
 
       <section id="view-shop" class="view">
@@ -77,7 +77,7 @@
           <button class="pill-btn peach" id="open-shop-modal">+ Novo item</button>
         </div>
         <p class="helper-text">Troque seus tickets acumulados por recompensas!</p>
-        <div id="shop-list" class="shop-grid"></div>
+        <div id="shop-list" class="shop-grid" data-reorder-list="shop"></div>
       </section>
 
       <section id="view-history" class="view">
@@ -85,6 +85,21 @@
           <h2>Histórico</h2>
           <button class="pill-btn outline small" id="clear-history-btn">Limpar tudo</button>
         </div>
+
+        <section id="weekly-report-section" class="weekly-report-card" aria-label="Relatório de pontos semanais">
+          <div class="weekly-report-header">
+            <div>
+              <h3>Pontos por semana</h3>
+              <p class="helper-text weekly-report-helper">Meta em tom claro e pontos conquistados em destaque</p>
+            </div>
+            <span class="weekly-current-pill" id="weekly-current-label">Semana atual</span>
+          </div>
+
+          <div id="weekly-chart-scroller" class="weekly-chart-scroller">
+            <div id="weekly-chart-bars" class="weekly-chart-bars"></div>
+          </div>
+        </section>
+
         <div id="history-list" class="cards-stack"></div>
       </section>
 
@@ -95,14 +110,24 @@
 
         <div class="settings-card">
           <h3>Meta semanal</h3>
-          <p class="helper-text">Defina quantos tickets quer juntar na semana.</p>
+          <p class="helper-text">Defina quantos tickets quer juntar na semana. Ao virar a semana, a meta anterior fica registrada.</p>
           <div class="inline-form">
             <input type="number" id="input-weekly-target" min="1" placeholder="Ex: 100" />
             <button class="pill-btn dark" id="save-target-btn">Salvar</button>
           </div>
-          <button class="pill-btn outline full-width" id="reset-week-btn" style="margin-top: 10px;">
-            Iniciar nova semana (zerar barra)
-          </button>
+
+          <div class="setting-subgroup">
+            <label for="select-week-start-day" class="field-label">Início automático da semana</label>
+            <select id="select-week-start-day" class="select-input">
+              <option value="1">Segunda-feira</option>
+              <option value="2">Terça-feira</option>
+              <option value="3">Quarta-feira</option>
+              <option value="4">Quinta-feira</option>
+              <option value="5">Sexta-feira</option>
+              <option value="6">Sábado</option>
+              <option value="0">Domingo</option>
+            </select>
+          </div>
         </div>
 
         <div class="settings-card">

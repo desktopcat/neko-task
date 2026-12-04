@@ -5,6 +5,8 @@
   --surface: #FFFFFF;
   --accent-peach: #F5AF88;
   --accent-peach-dark: #E89668;
+  --accent-peach-soft: rgba(245, 175, 136, 0.28);
+  --accent-peach-deep: #D97A4A;
   --text-dark: #171622;
   --text-muted: #7B7A8C;
   --border-ink: #171622;
@@ -301,6 +303,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
 .task-card.is-done {
@@ -376,6 +379,48 @@ body {
   font-size: 0.82rem;
 }
 
+/* REORDENAÇÃO POR TOQUE LONGO (TAREFAS E LOJA) */
+.reorder-controls {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.reorder-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-ink);
+  background: var(--accent-peach-soft);
+  color: var(--text-dark);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.reorder-btn:active {
+  background: var(--accent-peach);
+  transform: scale(0.94);
+}
+
+.task-card.is-reordering,
+.shop-card.is-reordering {
+  border-color: var(--accent-peach-deep);
+  box-shadow: 0 0 0 3px rgba(245, 175, 136, 0.35);
+  background: #FFFDFB;
+}
+
+.task-card.is-reordering .reorder-controls,
+.shop-card.is-reordering .reorder-controls {
+  display: inline-flex;
+}
+
 /* LOJINHA (UMA COLUNA NA HORIZONTAL) */
 .shop-grid {
   display: flex;
@@ -391,6 +436,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
 .shop-row-main {
@@ -402,6 +448,7 @@ body {
 
 .shop-row-actions {
   display: flex;
+  align-items: center;
   gap: 4px;
   flex-shrink: 0;
 }
@@ -437,7 +484,122 @@ body {
   gap: 10px;
 }
 
-/* HISTÓRICO */
+/* HISTÓRICO & RELATÓRIO SEMANAL */
+.weekly-report-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border-ink);
+  border-radius: 24px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.weekly-report-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.weekly-report-header h3 {
+  font-size: 1rem;
+  font-weight: 900;
+  margin-bottom: 2px;
+}
+
+.weekly-report-helper {
+  margin-bottom: 0;
+  font-size: 0.78rem;
+}
+
+.weekly-current-pill {
+  background: var(--bg-dark);
+  color: var(--accent-peach);
+  font-size: 0.72rem;
+  font-weight: 900;
+  padding: 5px 11px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.weekly-chart-scroller {
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding-bottom: 6px;
+}
+
+.weekly-chart-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  min-width: 100%;
+  justify-content: flex-end;
+}
+
+.week-bar-column {
+  flex: 0 0 62px;
+  scroll-snap-align: end;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.week-bar-value {
+  font-size: 0.74rem;
+  font-weight: 900;
+  color: var(--text-dark);
+  white-space: nowrap;
+}
+
+.week-bar-stage {
+  position: relative;
+  width: 30px;
+  height: 118px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-bottom: 1.5px dashed rgba(23, 22, 34, 0.2);
+}
+
+.week-goal-bar {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  background: var(--accent-peach-soft);
+  border: 1px dashed var(--accent-peach-dark);
+  border-bottom: none;
+  border-radius: 10px 10px 4px 4px;
+  transition: height 0.25s ease;
+}
+
+.week-earned-bar {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  background: var(--accent-peach-dark);
+  border-radius: 10px 10px 4px 4px;
+  transition: height 0.25s ease;
+}
+
+.week-earned-bar.is-exceeded {
+  background: var(--accent-peach-deep);
+}
+
+.week-bar-label {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.week-bar-column.is-current .week-bar-label {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
 .history-card {
   background: var(--surface);
   border: 1.5px solid var(--border-ink);
@@ -497,6 +659,10 @@ body {
   margin-bottom: 4px;
 }
 
+.setting-subgroup {
+  margin-top: 12px;
+}
+
 .inline-form {
   display: flex;
   gap: 8px;
@@ -514,18 +680,26 @@ body {
   justify-content: center;
 }
 
-/* INPUTS E MODAIS */
+/* INPUTS, SELECT E MODAIS */
 input[type="text"],
-input[type="number"] {
+input[type="number"],
+select.select-input {
+  appearance: none;
+  -webkit-appearance: none;
   width: 100%;
-  padding: 11px 16px;
+  padding: 11px 40px 11px 16px;
   border-radius: 999px;
   border: 1.5px solid var(--border-ink);
   font-family: inherit;
   font-size: 0.92rem;
   font-weight: 700;
-  background: var(--bg-light);
+  background-color: var(--bg-light);
   color: var(--text-dark);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23171622' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+  background-size: 16px;
+  cursor: pointer;
 }
 
 .modal-backdrop {
