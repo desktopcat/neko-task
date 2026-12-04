@@ -682,7 +682,21 @@ body {
 
 /* INPUTS, SELECT E MODAIS */
 input[type="text"],
-input[type="number"],
+input[type="number"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  padding: 11px 16px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-ink);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  background-color: var(--bg-light);
+  background-image: none;
+  color: var(--text-dark);
+}
+
 select.select-input {
   appearance: none;
   -webkit-appearance: none;
