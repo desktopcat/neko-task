@@ -838,7 +838,16 @@ window.reopenTask = async function(id) {
   state.balance = Math.max(0, state.balance - task.points);
   state.weeklyEarned = Math.max(0, state.weeklyEarned - task.points);
 
-  const histIdx = state.history.findIndex(h => h.type === 'earn' && h.kind === 'task' && h.taskId === id);
+  let histIdx = state.history.findIndex(
+    h => h.type === 'earn' && h.kind === 'task' && h.taskId === id
+  );
+
+  if (histIdx < 0) {
+    histIdx = state.history.findIndex(
+      h => h.type === 'earn' && h.title === task.title && Number(h.amount) === Number(task.points)
+    );
+  }
+
   if (histIdx >= 0) {
     state.history.splice(histIdx, 1);
   }
