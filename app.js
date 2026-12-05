@@ -4,6 +4,7 @@ const DEFAULT_AVATAR = 'avatar.png';
 const DEFAULT_USER_NAME = 'Neko';
 const MAX_AVATAR_BYTES = 1 * 1024 * 1024; // 1 MB
 const LONG_PRESS_MS = 450;
+const HISTORY_PAGE_SIZE = 10;
 
 const TICKET_ICON_SVG = `<svg class="ticket-icon inline-ticket-icon" viewBox="0 0 24 24" fill="#F5AF88" stroke="#171622" stroke-width="1.8" aria-hidden="true"><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1a2 2 0 0 0 0 4v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1a2 2 0 0 0 0-4V9z"/></svg>`;
 
@@ -31,6 +32,7 @@ const defaultState = {
 let state = loadState();
 let currentFilter = 'all';
 let reorderingState = { type: null, id: null };
+let historyVisibleCount = HISTORY_PAGE_SIZE;
 
 function cloneDefaultState() {
   return JSON.parse(JSON.stringify(defaultState));
@@ -205,6 +207,15 @@ function clearReorderMode() {
   }
 }
 
+function canRevertHistoryEntry(entry) {
+  if (!entry || entry.type !== 'earn') return false;
+  if (entry.kind === 'task') return true;
+  if (!entry.kind) {
+    return state.tasks.some(t => t.title === entry.title);
+  }
+  return false;
+}
+
 function bindEvents() {
   document.addEventListener('pointerdown', (e) => {
     if (!reorderingState.id) return;
@@ -227,6 +238,8 @@ function bindEvents() {
       targetView.classList.add('active');
 
       if (targetId === 'view-history') {
+        historyVisibleCount = HISTORY_PAGE_SIZE;
+        renderHistory();
         scrollWeeklyChartToCurrent();
       }
     });
@@ -366,6 +379,7 @@ function bindEvents() {
       const ok = await askConfirm('Apagar todo o histórico de movimentações? (Seu saldo atual não muda)', 'Limpar histórico');
       if (!ok) return;
       state.history = [];
+      historyVisibleCount = HISTORY_PAGE_SIZE;
       saveState();
       showToast('Histórico limpo');
     });
@@ -763,6 +777,11 @@ function renderWeeklyChart() {
   requestAnimationFrame(scrollWeeklyChartToCurrent);
 }
 
+window.loadMoreHistory = function() {
+  historyVisibleCount += HISTORY_PAGE_SIZE;
+  renderHistory();
+};
+
 function renderHistory() {
   const list = document.getElementById('history-list');
   if (!list) return;
@@ -773,11 +792,13 @@ function renderHistory() {
     return;
   }
 
-  state.history.forEach(entry => {
+  const visibleEntries = state.history.slice(0, historyVisibleCount);
+
+  visibleEntries.forEach(entry => {
     const card = document.createElement('div');
     card.className = 'history-card';
     const isPlus = entry.type === 'earn';
-    const canRevertTask = isPlus && entry.kind === 'task';
+    const showRevertBtn = canRevertHistoryEntry(entry);
 
     card.innerHTML = `
       <div>
@@ -788,7 +809,7 @@ function renderHistory() {
         <div class="history-amount ${isPlus ? 'plus' : 'minus'}">
           ${isPlus ? '+' : '-'}${entry.amount}
         </div>
-        ${canRevertTask
+        ${showRevertBtn
           ? `<button class="mini-btn" style="width:28px;height:28px;font-size:0.82rem;" title="Reverter conclusão" onclick="revertHistoryTask('${entry.id}')">↩</button>`
           : ''
         }
@@ -797,6 +818,20 @@ function renderHistory() {
     `;
     list.appendChild(card);
   });
+
+  if (state.history.length > visibleEntries.length) {
+    const remaining = state.history.length - visibleEntries.length;
+    const moreWrap = document.createElement('div');
+    moreWrap.style.display = 'flex';
+    moreWrap.style.justifyContent = 'center';
+    moreWrap.style.marginTop = '10px';
+    moreWrap.innerHTML = `
+      <button type="button" class="pill-btn outline small" onclick="loadMoreHistory()">
+        Carregar mais (${remaining} restantes)
+      </button>
+    `;
+    list.appendChild(moreWrap);
+  }
 }
 
 window.completeTask = function(id) {
@@ -874,6 +909,11 @@ window.revertHistoryTask = async function(historyId) {
     const task = state.tasks.find(t => t.id === entry.taskId);
     if (task && !task.repeatable) {
       task.done = false;
+    }
+  } else {
+    const taskByTitle = state.tasks.find(t => t.title === entry.title && !t.repeatable && t.done);
+    if (taskByTitle) {
+      taskByTitle.done = false;
     }
   }
 
